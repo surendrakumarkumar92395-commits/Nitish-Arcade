@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All-in-One Retro Arcade</title>
+    <style>
+        /* Global Styles */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1e272e;
+            color: #d2dae2;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        /* Navigation Menu */
+        .nav-bar {
+            background-color: #2f3640;
+            width: 100%;
+            padding: 15px 0;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            margin-bottom: 30px;
+        }
+        .nav-btn {
+            background-color: #0fb9b1;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 0 5px;
+            font-size: 16px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .nav-btn:hover { background-color: #2bcbba; }
+        .nav-btn.active { background-color: #eb3b5a; }
+
+        /* Game Containers */
+        .game-container { display: none; flex-direction: column; align-items: center; }
+        .game-container.active { display: flex; }
+        canvas { background-color: #000; border: 3px solid #808e9b; border-radius: 5px; }
+
+        /* Specific Game Styles */
+        /* Tic-Tac-Toe */
+        .ttt-board { display: grid; grid-template-columns: repeat(3, 100px); gap: 5px; margin-top: 20px; }
+        .ttt-cell { width: 100px; height: 100px; background: #485460; font-size: 3em; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 5px; }
+        .ttt-cell:hover { background: #808e9b; }
+        
+        /* Gold Miner */
+        .miner-btn { font-size: 1.5em; background: #f39c12; color: white; padding: 15px 30px; border: none; border-radius: 5px; cursor: pointer; margin: 10px; font-weight: bold;}
+        .miner-btn:active { transform: translateY(3px); }
+        .upgrade-btn { background: #3498db; font-size: 1.1em; padding: 10px 20px;}
+    </style>
+</head>
+<body>
+
+    <div class="nav-bar">
+        <button class="nav-btn active" onclick="showGame('snake')">Snake</button>
+        <button class="nav-btn" onclick="showGame('pong')">Pong</button>
+        <button class="nav-btn" onclick="showGame('tictactoe')">Tic-Tac-Toe</button>
+        <button class="nav-btn" onclick="showGame('miner')">Gold Miner</button>
+    </div>
+
+    <!-- 1. SNAKE GAME -->
+    <div id="snake" class="game-container active">
+        <h2>Classic Snake</h2>
+        <h3 id="snakeScore" style="color: #0fb9b1;">Score: 0</h3>
+        <canvas id="snakeCanvas" width="400" height="400"></canvas>
+        <p>Use <b>Arrow Keys</b> to move.</p>
+    </div>
+
+    <!-- 2. PONG GAME -->
+    <div id="pong" class="game-container">
+        <h2>Pong</h2>
+        <p>Move your <b>Mouse</b> up and down over the black box to control the left paddle.</p>
+        <canvas id="pongCanvas" width="600" height="400"></canvas>
+    </div>
+
+    <!-- 3. TIC-TAC-TOE -->
+    <div id="tictactoe" class="game-container">
+        <h2>Tic-Tac-Toe</h2>
+        <h3 id="tttStatus">Player X's Turn</h3>
+        <div class="ttt-board" id="tttBoard"></div>
+        <button class="nav-btn" style="margin-top:20px; background:#eb3b5a;" onclick="resetTTT()">Restart Game</button>
+    </div>
+
+    <!-- 4. GOLD MINER -->
+    <div id="miner" class="game-container">
+        <h2>Gold Miner Idle</h2>
+        <h1 id="goldDisplay" style="font-size: 3em; color:#f1c40f;">0 Gold</h1>
+        <p>Gold per click: <span id="gpcDisplay">1</span></p>
+        <button class="miner-btn" onclick="mineGold()">⛏️ MINE GOLD</button>
+        <button class="miner-btn upgrade-btn" id="upgradeBtn" onclick="buyUpgrade()">Upgrade Pickaxe (Cost: 10)</button>
+    </div>
+
+    <script>
+        // --- NAVIGATION LOGIC ---
+        function showGame(gameId) {
+            document.querySelectorAll('.game-container').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(gameId).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // --- SNAKE LOGIC ---
+        const sCanvas = document.getElementById("snakeCanvas");
+        const sCtx = sCanvas.getContext("2d");
+        const sGrid = 20;
+        let sScore = 0, sDx = sGrid, sDy = 0;
+        let snake = [{x: 200, y: 200}, {x: 180, y: 200}, {x: 160, y: 200}];
+        let food = {x: 0, y: 0};
+
+        function spawnFood() {
+            food.x = Math.round((Math.random() * (sCanvas.width - sGrid)) / sGrid) * sGrid;
+            food.y = Math.round((Math.random() * (sCanvas.height - sGrid)) / sGrid) * sGrid;
+        }
+        
+        function snakeLoop() {
+            setTimeout(function() {
+                if (document.getElementById('snake').classList.contains('active')) {
+                    const head = {x: snake[0].x + sDx, y: snake[0].y + sDy};
+                    
+                    // Wall collision (wrap around)
+                    if (head.x >= sCanvas.width) head.x = 0;
+                    if (head.x < 0) head.x = sCanvas.width - sGrid;
+                    if (head.y >= sCanvas.height) head.y = 0;
+                    if (head.y < 0) head.y = sCanvas.height - sGrid;
+
+                    snake.unshift(head);
+                    if (head.x === food.x && head.y === food.y) {
+                        sScore += 10;
+                        document.getElementById('snakeScore').innerText = "Score: " + sScore;
+                        spawnFood();
+                    } else { snake.pop(); }
+
+                    sCtx.fillStyle = "#000"; sCtx.fillRect(0, 0, sCanvas.width, sCanvas.height);
+                    sCtx.fillStyle = "#eb3b5a"; sCtx.fillRect(food.x, food.y, sGrid, sGrid);
+                    sCtx.fillStyle = "#0fb9b1";
+                    snake.forEach(part => sCtx.fillRect(part.x, part.y, sGrid - 1, sGrid - 1));
+                }
+                snakeLoop();
+            }, 100);
+        }
+        document.addEventListener("keydown", e => {
+            if (e.key === "ArrowLeft" && sDx !== sGrid) { sDx = -sGrid; sDy = 0; }
+            if (e.key === "ArrowUp" && sDy !== sGrid) { sDx = 0; sDy = -sGrid; }
+            if (e.key === "ArrowRight" && sDx !== -sGrid) { sDx = sGrid; sDy = 0; }
+            if (e.key === "ArrowDown" && sDy !== -sGrid) { sDx = 0; sDy = sGrid; }
+        });
+        spawnFood(); snakeLoop();
+
+        // --- PONG LOGIC ---
+        const pCanvas = document.getElementById("pongCanvas");
+        const pCtx = pCanvas.getContext("2d");
+        const ball = {x: 300, y: 200, r: 8, dx: 5, dy: 5};
+        const p1 = {y: 150, score: 0}, p2 = {y: 150, score: 0};
+        
+        pCanvas.addEventListener("mousemove", e => {
+            const rect = pCanvas.getBoundingClientRect();
+            p1.y = e.clientY - rect.top - 40; 
+        });
+
+        function pongLoop() {
+            if (document.getElementById('pong').classList.contains('active')) {
+                ball.x += ball.dx; ball.y += ball.dy;
+                p2.y += (ball.y - (p2.y + 40)) * 0.1; // Basic AI
+
+                if (ball.y + ball.r > 400 || ball.y - ball.r < 0) ball.dy *= -1;
+                
+                let paddle = ball.x < 300 ? p1 : p2;
+                let paddleX = ball.x < 300 ? 20 : 570;
+                
+                if (ball.x > paddleX && ball.x < paddleX + 10 && ball.y > paddle.y && ball.y < paddle.y + 80) {
+                    ball.dx *= -1.1; // Speed up slightly
+                }
+
+                if (ball.x < 0) { p2.score++; ball.x=300; ball.y=200; ball.dx=5;}
+                if (ball.x > 600) { p1.score++; ball.x=300; ball.y=200; ball.dx=-5;}
+
+                pCtx.fillStyle = "#000"; pCtx.fillRect(0,0,600,400);
+                pCtx.fillStyle = "#fff";
+                pCtx.fillRect(20, p1.y, 10, 80); pCtx.fillRect(570, p2.y, 10, 80);
+                pCtx.beginPath(); pCtx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2); pCtx.fill();
+                pCtx.font = "20px Arial"; pCtx.fillText(p1.score, 150, 30); pCtx.fillText(p2.score, 450, 30);
+            }
+            requestAnimationFrame(pongLoop);
+        }
+        pongLoop();
+
+        // --- TIC-TAC-TOE LOGIC ---
+        let tBoard = ["", "", "", "", "", "", "", "", ""];
+        let tPlayer = "X";
+        const tContainer = document.getElementById("tttBoard");
+        const tStatus = document.getElementById("tttStatus");
+
+        function renderTTT() {
+            tContainer.innerHTML = "";
+            tBoard.forEach((val, i) => {
+                let div = document.createElement("div");
+                div.className = "ttt-cell"; div.innerText = val;
+                div.onclick = () => playTTT(i);
+                tContainer.appendChild(div);
+            });
+        }
+        function playTTT(i) {
+            const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            if (tBoard[i] !== "" || wins.some(c => tBoard[c[0]]!=="" && tBoard[c[0]]===tBoard[c[1]] && tBoard[c[1]]===tBoard[c[2]])) return;
+            
+            tBoard[i] = tPlayer;
+            if (wins.some(c => tBoard[c[0]]!=="" && tBoard[c[0]]===tBoard[c[1]] && tBoard[c[1]]===tBoard[c[2]])) {
+                tStatus.innerText = tPlayer + " Wins!";
+            } else if (!tBoard.includes("")) { tStatus.innerText = "Draw!"; } 
+            else { tPlayer = tPlayer === "X" ? "O" : "X"; tStatus.innerText = "Player " + tPlayer + "'s Turn"; }
+            renderTTT();
+        }
+        function resetTTT() { tBoard = ["", "", "", "", "", "", "", "", ""]; tPlayer = "X"; tStatus.innerText = "Player X's Turn"; renderTTT(); }
+        renderTTT();
+
+        // --- GOLD MINER LOGIC ---
+        let gold = 0, gpc = 1, gCost = 10;
+        function updateMiner() {
+            document.getElementById("goldDisplay").innerText = gold + " Gold";
+            document.getElementById("gpcDisplay").innerText = gpc;
+            document.getElementById("upgradeBtn").innerText = "Upgrade Pickaxe (Cost: " + gCost + ")";
+        }
+        function mineGold() { gold += gpc; updateMiner(); }
+        function buyUpgrade() {
+            if (gold >= gCost) { gold -= gCost; gpc++; gCost = Math.floor(gCost * 1.5); updateMiner(); } 
+            else { alert("Not enough gold!"); }
+        }
+    </script>
+</body>
+  </html>
+  
